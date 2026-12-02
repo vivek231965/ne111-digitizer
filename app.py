@@ -420,6 +420,9 @@ def cb_reset_calib():
 def cb_use_sample():
     ss().use_sample = True
 
+def cb_start_over():
+    reset_for_new_image(ss().img_sig)
+
 
 # --------------------------------------------------------------------------
 # UI pieces
@@ -531,6 +534,8 @@ def main():
     # ---------------- Sidebar: axes ----------------
     with st.sidebar:
         st.caption(f"**{name}** — {info}")
+        st.button("🗑️ Start over (clear calibration and all points)",
+          on_click=cb_start_over)
         st.header("2 · Axes")
         c1, c2 = st.columns(2)
         xlabel = c1.text_input("x-axis label", "x", key="xlabel").strip() or "x"
