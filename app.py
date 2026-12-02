@@ -9,7 +9,7 @@ Workflow
      y-axis, and type the real values at those points.  Because calibration
      uses the two axis *directions*, rotated scans are handled automatically.
      Each axis can be linear or logarithmic (so semi-log and log-log work).
-  3. Digitize: click on data points.  Several named datasets are supported,
+  . Digitize: click on data points.  Several named datasets are supported,
      each drawn in its own colour.
   4. Export: download a CSV (row 1 = dataset names, row 2 = axis labels,
      then the x/y values side by side).
@@ -298,7 +298,7 @@ def add_dataset(name):
     color, emoji = PALETTE[ss().color_i % len(PALETTE)]
     ss().color_i += 1
     ss().datasets[name] = {"color": color, "emoji": emoji, "points": []}
-    ss().active = name
+    ss().active_name = name
     bump()
 
 
@@ -307,7 +307,7 @@ def init_state():
     s.setdefault("img_sig", None)
     s.setdefault("calib", {k: None for k in CALIB_ORDER})
     s.setdefault("datasets", {})
-    s.setdefault("active", None)
+    s.setdefault("active_name", None)
     s.setdefault("color_i", 0)
     s.setdefault("last_click", None)
     s.setdefault("version", 0)
@@ -321,8 +321,8 @@ def init_state():
         add_dataset("Dataset 1")
     # Streamlit drops a widget's state if the widget wasn't drawn on a run
     # (e.g. while the welcome screen is showing), so repair it here.
-    if s.active not in s.datasets:
-        s.active = list(s.datasets)[0]
+    if s.active_name not in s.datasets:
+        s.active_name = list(s.datasets)[0]
 
 
 def reset_for_new_image(sig):
@@ -359,12 +359,25 @@ def cb_rename(widget_key, old):
         flash("warning", f"A dataset called “{new}” already exists.")
         return
     ss().datasets = {(new if k == old else k): v for k, v in ss().datasets.items()}
-    ss().active = new
+    ss().active_name = new
+    bump()
+
+
+def active_ds():
+    """The active dataset - repaired first if its name is ever out of sync."""
+    if ss().active_name not in ss().datasets:
+        ss().active_name = list(ss().datasets)[0]
+    return ss().datasets[ss().active_name]
+
+
+def cb_select_dataset(widget_key, labels):
+    chosen = ss()[widget_key]
+    ss().active_name = labels.get(chosen, chosen)  # translate label -> real name
     bump()
 
 
 def cb_undo_point():
-    pts = ss().datasets[ss().active]["points"]
+    pts = active_ds()["points"]
     if pts:
         pts.pop()
         bump()
@@ -373,16 +386,17 @@ def cb_undo_point():
 
 
 def cb_clear_points():
-    ss().datasets[ss().active]["points"] = []
+    active_ds()["points"] = []
     bump()
 
 
 def cb_delete_dataset():
-    name = ss().active
+    active_ds()
+    name = ss().active_name
     del ss().datasets[name]
     if not ss().datasets:
         add_dataset(unique_name())
-    ss().active = list(ss().datasets)[-1]
+    ss().active_name = list(ss().datasets)[-1]
     ss().confirm_delete = False
     flash("success", f"Deleted “{name}”.")
     bump()
@@ -475,6 +489,7 @@ def main():
         s.mode = s.pop("_pending_mode")
     st.markdown(CSS, unsafe_allow_html=True)
     st.title("📈 Plot Digitizer")
+    st.caption("Made by Vivek Sharma")
 
     # ---------------- Sidebar: image ----------------
     with st.sidebar:
@@ -532,11 +547,18 @@ def main():
     with st.sidebar:
         st.header("3 · Datasets")
         names = list(s.datasets)
+        # The dropdown shows labels like "🔵 Dataset 1 (3 pts)".  We keep our own
+        # label -> name lookup so the real name is never confused with the label.
+        labels = {f"{s.datasets[n]['emoji']}  {n}  ({len(s.datasets[n]['points'])} pts)": n
+                  for n in names}
+        label_list = list(labels)
+        skey = f"active_select_{s.version}"
         st.selectbox(
-            "Active dataset (new clicks go here)", names, key="active",
-            format_func=lambda n: f"{s.datasets[n]['emoji']}  {n}  ({len(s.datasets[n]['points'])} pts)",
+            "Active dataset (new clicks go here)", label_list,
+            index=names.index(s.active_name), key=skey,
+            on_change=cb_select_dataset, args=(skey, labels),
         )
-        active = s.active
+        active = s.active_name
         ds = s.datasets[active]
         rkey = f"rename_{active}_{s.version}"
         st.text_input("Rename active dataset", value=active, key=rkey,
