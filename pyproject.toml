@@ -1,0 +1,16 @@
+[project]
+name = "ne111-digitizer"
+version = "0.1.0"
+description = "NE111 Plot Digitizer - extract x-y data from images of graphs (Streamlit app)"
+readme = "README.md"
+authors = [
+    { name = "Vivek Sharma", email = "viveksharma73629@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "streamlit>=1.40",
+    "streamlit-image-coordinates>=0.1.9",
+    "pillow>=10.1",
+    "numpy",
+    "pandas",
+]
