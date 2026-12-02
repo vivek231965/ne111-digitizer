@@ -9,7 +9,7 @@ Workflow
      y-axis, and type the real values at those points.  Because calibration
      uses the two axis *directions*, rotated scans are handled automatically.
      Each axis can be linear or logarithmic (so semi-log and log-log work).
-  . Digitize: click on data points.  Several named datasets are supported,
+  3. Digitize: click on data points.  Several named datasets are supported,
      each drawn in its own colour.
   4. Export: download a CSV (row 1 = dataset names, row 2 = axis labels,
      then the x/y values side by side).
@@ -439,6 +439,21 @@ CSS = """
 """
 
 
+def show_clickable_image(view):
+    """Show the image scaled to fit its column and return the latest click.
+
+    Uses the component's modern width="stretch" option, falling back to
+    older option names if an older version of the component is installed.
+    """
+    attempts = ({"width": "stretch"}, {"use_column_width": "always"}, {"width": 600})
+    for opts in attempts:
+        try:
+            return streamlit_image_coordinates(view, key="plot", **opts)
+        except (TypeError, ValueError):
+            continue
+    return streamlit_image_coordinates(view, key="plot")
+
+
 @st.cache_data(show_spinner=False)
 def cached_load(data: bytes):
     return load_image(data)
@@ -489,7 +504,6 @@ def main():
         s.mode = s.pop("_pending_mode")
     st.markdown(CSS, unsafe_allow_html=True)
     st.title("📈 Plot Digitizer")
-    st.caption("Made by Vivek Sharma")
 
     # ---------------- Sidebar: image ----------------
     with st.sidebar:
@@ -580,8 +594,9 @@ def main():
     # ---------------- Main area ----------------
     n_points = sum(len(d["points"]) for d in s.datasets.values())
     show_stepper(True, calibrated, n_points)
-    for kind, msg in s.flashes:
-        getattr(st, kind)(msg)
+    with st.container():
+        for kind, msg in s.flashes:
+            getattr(st, kind)(msg)
     s.flashes = []
 
     left_col, right_col = st.columns([3, 2], gap="large")
@@ -623,10 +638,7 @@ def main():
         # fit the column.  Clicks are converted back using the displayed size
         # that the component reports, so scaling never affects accuracy.
         view = render_view(img, box, RENDER_W, s.calib, s.datasets, active)
-        try:
-            click = streamlit_image_coordinates(view, key="plot", use_column_width="always")
-        except TypeError:  # older component versions without use_column_width
-            click = streamlit_image_coordinates(view, key="plot", width=600)
+        click = show_clickable_image(view)
 
         # Legend
         legend = " &nbsp; ".join(
