@@ -59,6 +59,7 @@ CALIB_TEXT = {
 MODES = ["① Calibrate axes", "② Digitize points"]
 SAMPLE_PATH = Path(__file__).parent / "sample_plot.png"
 UPLOAD_TYPES = ["png", "jpg", "jpeg", "gif", "tif", "tiff"]
+RENDER_W = 1100  # pixel width the view is drawn at before the browser scales it
 
 
 # --------------------------------------------------------------------------
@@ -244,24 +245,24 @@ def render_view(img, box, disp_w, calib, datasets, active):
     O = calib["O"]
     for k in ("X", "Y"):
         if O is not None and calib[k] is not None:
-            draw.line([to_view(O), to_view(calib[k])], fill=CALIB_COLOR, width=2)
-    font = _font(16)
+            draw.line([to_view(O), to_view(calib[k])], fill=CALIB_COLOR, width=3)
+    font = _font(24)
     for k in CALIB_ORDER:
         if calib[k] is None:
             continue
         x, y = to_view(calib[k])
-        r = 9
-        draw.line([(x - r, y), (x + r, y)], fill=CALIB_COLOR, width=2)
-        draw.line([(x, y - r), (x, y + r)], fill=CALIB_COLOR, width=2)
-        draw.ellipse([x - 4, y - 4, x + 4, y + 4], outline=CALIB_COLOR, width=2)
-        draw.text((x + 8, y + 4), k, fill=CALIB_COLOR, font=font,
+        r = 13
+        draw.line([(x - r, y), (x + r, y)], fill=CALIB_COLOR, width=3)
+        draw.line([(x, y - r), (x, y + r)], fill=CALIB_COLOR, width=3)
+        draw.ellipse([x - 6, y - 6, x + 6, y + 6], outline=CALIB_COLOR, width=3)
+        draw.text((x + 10, y + 6), k, fill=CALIB_COLOR, font=font,
                   stroke_width=2, stroke_fill="white")
 
     # Data points - inactive datasets first so the active one is on top
     order = [n for n in datasets if n != active] + ([active] if active in datasets else [])
     for name in order:
         ds = datasets[name]
-        r = 6 if name == active else 5
+        r = 8 if name == active else 7
         for p in ds["points"]:
             x, y = to_view(p)
             if -r <= x <= disp_w + r and -r <= y <= disp_h + r:
@@ -316,7 +317,6 @@ def init_state():
     s.setdefault("zoom", 1.0)
     s.setdefault("pan_x", 50)
     s.setdefault("pan_y", 50)
-    s.setdefault("disp_w", 760)
     if not s.datasets:
         add_dataset("Dataset 1")
     # Streamlit drops a widget's state if the widget wasn't drawn on a run
@@ -590,17 +590,21 @@ def main():
                         "Use the sidebar to add another dataset or undo a point.", icon="🖱️")
 
         # Zoom / pan controls (bonus feature)
-        z1, z2, z3, z4 = st.columns([1.2, 1.4, 1.4, 1.2])
+        z1, z2, z3 = st.columns(3)
         zoom = z1.select_slider("🔍 Zoom", options=[1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0],
                                 key="zoom", format_func=lambda z: f"{z:g}×")
-        pan_x = z2.slider("↔ Pan", 0, 100, key="pan_x", disabled=zoom == 1.0)
-        pan_y = z3.slider("↕ Pan", 0, 100, key="pan_y", disabled=zoom == 1.0)
-        disp_w = z4.slider("Width", 400, 1400, step=20, key="disp_w",
-                           help="Displayed image width in pixels")
+        pan_x = z2.slider("↔ Pan left/right", 0, 100, key="pan_x", disabled=zoom == 1.0)
+        pan_y = z3.slider("↕ Pan up/down", 0, 100, key="pan_y", disabled=zoom == 1.0)
 
         box = view_box(img.width, img.height, zoom, pan_x, pan_y)
-        view = render_view(img, box, disp_w, s.calib, s.datasets, active)
-        click = streamlit_image_coordinates(view, key="plot")
+        # Render at a fixed, sharp resolution; the component then scales it to
+        # fit the column.  Clicks are converted back using the displayed size
+        # that the component reports, so scaling never affects accuracy.
+        view = render_view(img, box, RENDER_W, s.calib, s.datasets, active)
+        try:
+            click = streamlit_image_coordinates(view, key="plot", use_column_width="always")
+        except TypeError:  # older component versions without use_column_width
+            click = streamlit_image_coordinates(view, key="plot", width=600)
 
         # Legend
         legend = " &nbsp; ".join(
