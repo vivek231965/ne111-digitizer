@@ -507,6 +507,7 @@ def main():
         s.mode = s.pop("_pending_mode")
     st.markdown(CSS, unsafe_allow_html=True)
     st.title("📈 Plot Digitizer")
+    st.caption("Made by Vivek Sharma")
 
     # ---------------- Sidebar: image ----------------
     with st.sidebar:
@@ -599,11 +600,10 @@ def main():
     # ---------------- Main area ----------------
     n_points = sum(len(d["points"]) for d in s.datasets.values())
     show_stepper(True, calibrated, n_points)
-    with st.container():
-        for kind, msg in s.flashes:
-            getattr(st, kind)(msg)
+    icons = {"success": "✅", "warning": "⚠️", "info": "ℹ️", "error": "❌"}
+    for kind, msg in s.flashes:
+        st.toast(msg, icon=icons.get(kind, "ℹ️"))
     s.flashes = []
-
     left_col, right_col = st.columns([3, 2], gap="large")
 
     with left_col:
